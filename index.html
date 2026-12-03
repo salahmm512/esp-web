@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 4-Bit ALU Controller</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">ALU</div>
+        <div>
+          <h1>متحكم ALU عبر ESP32</h1>
+          <p class="subtitle">التحكم في دائرة 4-Bit ALU وقراءة المخرجات لحظياً عبر Wi-Fi</p>
+        </div>
+      </div>
+
+      <div class="status-pill" id="connectionBadge" data-state="disconnected">
+        <span class="status-dot"></span>
+        <span id="connectionText">غير متصل</span>
+      </div>
+    </header>
+
+    <!-- Wi-Fi Connection Card -->
+    <section class="card connection-card">
+      <div class="card-header">
+        <h2>1. الاتصال بالـ ESP32 (Wi-Fi)</h2>
+        <label class="demo-toggle" title="تشغيل محاكاة محلية لاختبار الواجهة بدون ESP32">
+          <input type="checkbox" id="demoModeToggle" />
+          <span>وضع المحاكاة (Demo)</span>
+        </label>
+      </div>
+
+      <div class="connection-row">
+        <div class="field-group grow">
+          <label for="espIpInput">عنوان IP للـ ESP32 (أو Hostname)</label>
+          <input
+            type="text"
+            id="espIpInput"
+            dir="ltr"
+            value="192.168.4.1"
+            placeholder="مثال: 192.168.4.1 أو 192.168.1.50"
+            autocomplete="off"
+          />
+        </div>
+
+        <button type="button" id="connectBtn" class="btn btn-primary">
+          Connect
+        </button>
+      </div>
+
+      <p class="hint" id="connectionHint">
+        وصّل جهازك بشبكة الـ ESP32 (الافتراضي <code>192.168.4.1</code> في وضع AP) ثم اضغط <strong>Connect</strong>.
+      </p>
+    </section>
+
+    <main class="main-grid">
+      <!-- Inputs Card: A, B, S0-S3, Cin -->
+      <section class="card inputs-card">
+        <div class="card-header">
+          <h2>2. المدخلات (Inputs)</h2>
+          <button type="button" id="resetBtn" class="btn btn-ghost btn-sm">إعادة ضبط</button>
+        </div>
+
+        <!-- Operands A & B -->
+        <div class="operands-grid">
+          <div class="operand-box">
+            <div class="operand-top">
+              <label for="inputA">قيمة A (من 0 إلى 15)</label>
+              <span class="bin-badge" id="binA" dir="ltr">0000</span>
+            </div>
+            <div class="number-control">
+              <button type="button" class="step-btn" data-target="inputA" data-delta="-1" aria-label="إنقاص A">−</button>
+              <input type="number" id="inputA" min="0" max="15" value="0" dir="ltr" />
+              <button type="button" class="step-btn" data-target="inputA" data-delta="1" aria-label="زيادة A">+</button>
+            </div>
+            <input type="range" id="rangeA" min="0" max="15" value="0" aria-label="شريط قيمة A" />
+            <div class="bit-row" dir="ltr" id="bitsA">
+              <span class="bit-chip">A3: <b>0</b></span>
+              <span class="bit-chip">A2: <b>0</b></span>
+              <span class="bit-chip">A1: <b>0</b></span>
+              <span class="bit-chip">A0: <b>0</b></span>
+            </div>
+          </div>
+
+          <div class="operand-box">
+            <div class="operand-top">
+              <label for="inputB">قيمة B (من 0 إلى 15)</label>
+              <span class="bin-badge" id="binB" dir="ltr">0000</span>
+            </div>
+            <div class="number-control">
+              <button type="button" class="step-btn" data-target="inputB" data-delta="-1" aria-label="إنقاص B">−</button>
+              <input type="number" id="inputB" min="0" max="15" value="0" dir="ltr" />
+              <button type="button" class="step-btn" data-target="inputB" data-delta="1" aria-label="زيادة B">+</button>
+            </div>
+            <input type="range" id="rangeB" min="0" max="15" value="0" aria-label="شريط قيمة B" />
+            <div class="bit-row" dir="ltr" id="bitsB">
+              <span class="bit-chip">B3: <b>0</b></span>
+              <span class="bit-chip">B2: <b>0</b></span>
+              <span class="bit-chip">B1: <b>0</b></span>
+              <span class="bit-chip">B0: <b>0</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Select Lines S0-S3 & Cin -->
+        <div class="control-lines">
+          <div class="control-header">
+            <h3>خطوط الاختيار S0–S3 و Cin</h3>
+            <div class="preset-select-wrap">
+              <label for="opPreset">اختيار سريع:</label>
+              <select id="opPreset" dir="ltr">
+                <option value="">-- Custom --</option>
+                <option value="0000">S=0000 (0)</option>
+                <option value="0001">S=0001 (1)</option>
+                <option value="0010">S=0010 (2)</option>
+                <option value="0011">S=0011 (3)</option>
+                <option value="0100">S=0100 (4)</option>
+                <option value="0101">S=0101 (5)</option>
+                <option value="0110">S=0110 (6)</option>
+                <option value="0111">S=0111 (7)</option>
+                <option value="1000">S=1000 (8)</option>
+                <option value="1001">S=1001 (9 - Add)</option>
+                <option value="1010">S=1010 (10)</option>
+                <option value="1011">S=1011 (11)</option>
+                <option value="1100">S=1100 (12)</option>
+                <option value="1101">S=1101 (13)</option>
+                <option value="1110">S=1110 (14)</option>
+                <option value="1111">S=1111 (15)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="switches-grid" dir="ltr">
+            <button type="button" class="bit-toggle" data-bit="s3" aria-pressed="false">
+              <span class="bit-name">S3</span>
+              <span class="bit-val">0</span>
+            </button>
+            <button type="button" class="bit-toggle" data-bit="s2" aria-pressed="false">
+              <span class="bit-name">S2</span>
+              <span class="bit-val">0</span>
+            </button>
+            <button type="button" class="bit-toggle" data-bit="s1" aria-pressed="false">
+              <span class="bit-name">S1</span>
+              <span class="bit-val">0</span>
+            </button>
+            <button type="button" class="bit-toggle" data-bit="s0" aria-pressed="false">
+              <span class="bit-name">S0</span>
+              <span class="bit-val">0</span>
+            </button>
+            <button type="button" class="bit-toggle cin-toggle" data-bit="cin" aria-pressed="false">
+              <span class="bit-name">Cin</span>
+              <span class="bit-val">0</span>
+            </button>
+          </div>
+
+          <div class="summary-bar" dir="ltr">
+            <span>S[3:0] = <strong id="sSummary">0000 (0)</strong></span>
+            <span>Cin = <strong id="cinSummary">0</strong></span>
+          </div>
+        </div>
+
+        <button type="button" id="sendBtn" class="btn btn-send">
+          Send — إرسال القيم للدائرة
+        </button>
+      </section>
+
+      <!-- Outputs Card: F0-F3 & Cout -->
+      <section class="card outputs-card">
+        <div class="card-header">
+          <h2>3. النتيجة الفعلية (من الـ ESP32)</h2>
+          <span class="timestamp" id="lastReadTime">لم يتم الإرسال بعد</span>
+        </div>
+
+        <div class="result-hero">
+          <div class="result-decimal-box">
+            <span class="result-label">القيمة العشرية (F)</span>
+            <strong class="result-decimal" id="outputDecimal" dir="ltr">—</strong>
+          </div>
+          <div class="result-binary-box">
+            <span class="result-label">التمثيل الثنائي (F3..F0)</span>
+            <strong class="result-binary" id="outputBinary" dir="ltr">----</strong>
+          </div>
+          <div class="result-hex-box">
+            <span class="result-label">Hex</span>
+            <strong class="result-hex" id="outputHex" dir="ltr">—</strong>
+          </div>
+        </div>
+
+        <div class="leds-section">
+          <h3>مخرجات البنات الفعلية (F0–F3 و Cout)</h3>
+          <div class="leds-grid" dir="ltr">
+            <div class="led-card" id="ledF3" data-on="false">
+              <div class="led-bulb"></div>
+              <span class="led-name">F3</span>
+              <span class="led-state">0</span>
+            </div>
+            <div class="led-card" id="ledF2" data-on="false">
+              <div class="led-bulb"></div>
+              <span class="led-name">F2</span>
+              <span class="led-state">0</span>
+            </div>
+            <div class="led-card" id="ledF1" data-on="false">
+              <div class="led-bulb"></div>
+              <span class="led-name">F1</span>
+              <span class="led-state">0</span>
+            </div>
+            <div class="led-card" id="ledF0" data-on="false">
+              <div class="led-bulb"></div>
+              <span class="led-name">F0</span>
+              <span class="led-state">0</span>
+            </div>
+            <div class="led-card cout-card" id="ledCout" data-on="false">
+              <div class="led-bulb"></div>
+              <span class="led-name">Cout</span>
+              <span class="led-state">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="log-box">
+          <div class="log-header">
+            <span>سجل العمليات (Log)</span>
+            <button type="button" id="clearLogBtn" class="btn btn-ghost btn-xs">مسح</button>
+          </div>
+          <ul id="logList" class="log-list" dir="ltr"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
